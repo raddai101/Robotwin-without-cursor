@@ -1,0 +1,964 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="fr"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" name="viewport"/>
+<title>RoboTwin - Console de pilotage du Bras Robotique Biomécanique</title>
+<script src="/three.min.js"></script>
+<style>
+    @layer base {
+      html, body {
+        margin: 0;
+        padding: 0;
+      }
+      body {
+        overscroll-behavior: none;
+        background-color: #0b0f17;
+        color: #e2e8f0;
+      }
+    }
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0f172a;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #334155;
+      border-radius: 3px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #475569;
+    }
+    input[type=range]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      height: 18px;
+      width: 18px;
+      border-radius: 4px;
+      background: #38bdf8;
+      cursor: pointer;
+      border: 1px solid #7dd3fc;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+    }
+    input[type=range]::-moz-range-thumb {
+      height: 18px;
+      width: 18px;
+      border-radius: 4px;
+      background: #38bdf8;
+      cursor: pointer;
+      border: 1px solid #7dd3fc;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+    }
+</style>
+</head>
+<body class="font-sans antialiased bg-[#0b0f17] text-slate-200 min-h-screen overflow-x-hidden selection:bg-sky-500/20 selection:text-sky-300">
+<!-- Barre Supérieure Épurée sans bouton Menu -->
+<header class="fixed top-0 left-0 right-0 z-50 h-14 bg-slate-900/90 backdrop-blur-md border-b border-slate-800 px-4 sm:px-6 flex items-center justify-between">
+<div class="flex items-center gap-3">
+<!-- Logo & Nom Projet -->
+<div class="flex items-center gap-2.5">
+<div class="w-7 h-7 rounded bg-sky-500/10 border border-sky-500/30 flex items-center justify-center text-sky-400">
+<svg class="material-symbols-outlined text-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 20h8M7 20v-5l5-6h4M16 9l4 4M12 9a2 2 0 1 0 4 0 2 2 0 0 0-4 0M18.5 14.5l2 2"/></svg>
+</div>
+<div class="flex flex-col">
+<div class="flex items-center gap-2">
+<span class="font-heading font-semibold text-sm tracking-tight text-white">RoboTwin</span>
+<span class="text-[11px] font-mono text-slate-400 bg-slate-800 px-1.5 py-0.2 rounded border border-slate-700/50">Bras Robotique Biomécanique Humain</span>
+</div>
+</div>
+</div>
+<!-- Séparateur -->
+<div class="h-4 w-px bg-slate-800 hidden md:block mx-1"></div>
+<!-- Statut Connexion & Sync Réseau -->
+<div class="hidden sm:flex items-center gap-2 px-2.5 py-1 rounded bg-slate-950/60 border border-slate-800/80 text-xs">
+<span class="w-2 h-2 rounded-full bg-amber-400 animate-pulse" id="conn-led"></span>
+<span class="text-slate-300 font-medium" id="conn-label">Hors ligne — simulation seule</span>
+<span class="text-slate-500 font-mono text-[11px]">(ESP32 / PCA9685 6-DoF)</span>
+</div>
+<div class="hidden lg:flex items-center gap-1.5 px-2 py-0.5 rounded bg-sky-500/10 border border-sky-500/20 text-sky-300 text-[11px] font-mono">
+<svg class="material-symbols-outlined text-[14px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="2.2"/><circle cx="5" cy="6" r="1.6"/><circle cx="19" cy="6" r="1.6"/><circle cx="5" cy="18" r="1.6"/><circle cx="19" cy="18" r="1.6"/><path d="M6.3 7l4 3.6M17.7 7l-4 3.6M6.3 17l4-3.6M17.7 17l-4-3.6"/></svg>
+<span class="">Cinématique Sagittale Synchronisée</span>
+</div>
+</div>
+<!-- Actions Globales En-tête -->
+<div class="flex items-center gap-2">
+<!-- Bouton Position Référence rapide -->
+<button class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 hover:text-white text-xs font-medium border border-slate-700 transition-colors" id="top-btn-home" type="button">
+<svg class="material-symbols-outlined text-[17px] text-sky-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10"/></svg>
+<span class="hidden sm:inline">Position neutre</span>
+</button>
+<!-- Bouton Arrêt d'Urgence -->
+<button class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded bg-rose-600/90 hover:bg-rose-600 text-white text-xs font-semibold uppercase tracking-wide border border-rose-500/50 transition-all active:scale-95 shadow-sm shadow-rose-950" id="top-btn-emergency" type="button">
+<svg class="material-symbols-outlined text-[17px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 13V5a1.5 1.5 0 0 1 3 0v6M11 11V3.5a1.5 1.5 0 0 1 3 0V11M14 11V5a1.5 1.5 0 0 1 3 0v8M8 13l-1.6-2.2a1.5 1.5 0 0 0-2.4 1.8L8 19a5 5 0 0 0 4 2h2a5 5 0 0 0 5-5v-3"/></svg>
+<span class="hidden xs:inline">ARRÊT</span>
+<span class="xs:hidden">ARRÊT</span>
+</button>
+</div>
+</header>
+<!-- Zone de Contenu Principal (Pleine largeur sans décalage de sidebar) -->
+<div class="pt-14 transition-all duration-200" id="content-container">
+<main class="p-2 sm:p-5 max-w-[1700px] mx-auto">
+<!-- Grille Principale : Gauche (3D Bras Robotique) + Droite (Commandes des 6 Axes) -->
+<div class="grid grid-cols-1 lg:grid-cols-12 gap-3 sm:gap-5 items-start">
+<!-- COLONNE GAUCHE : Visualisation 3D Biomécanique + Boutons de Postures -->
+<div class="lg:col-span-7 xl:col-span-7 flex flex-col gap-3">
+<!-- Carte Visualisation 3D -->
+<div class="relative w-full rounded-lg bg-slate-900 border border-slate-800 overflow-hidden shadow-lg">
+<!-- Barre d'état interne 3D -->
+<div class="absolute top-3 left-3 z-10 flex items-center gap-2 pointer-events-none">
+<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-slate-950/80 backdrop-blur border border-slate-800 text-xs font-medium text-slate-300">
+<span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                Jumeau Numérique 3D — Bras Robotique Biomécanique Humain RoboTwin
+</span>
+</div>
+<!-- Boutons de point de vue Caméra -->
+<div class="absolute top-3 right-3 z-10 flex items-center gap-1 bg-slate-950/80 backdrop-blur p-1 rounded border border-slate-800 text-xs">
+<button class="px-2.5 py-1 rounded text-slate-300 hover:text-white hover:bg-slate-800 transition-colors" id="cam-reset" title="Vue par défaut" type="button">
+                Défaut
+              </button>
+<button class="px-2.5 py-1 rounded text-slate-300 hover:text-white hover:bg-slate-800 transition-colors" id="cam-front" title="Vue de face" type="button">
+                Face
+              </button>
+<button class="px-2.5 py-1 rounded text-slate-300 hover:text-white hover:bg-slate-800 transition-colors" id="cam-top" title="Vue du dessus" type="button">
+                Haut
+              </button>
+<button class="px-2.5 py-1 rounded text-slate-300 hover:text-white hover:bg-slate-800 transition-colors" id="cam-side" title="Vue de profil" type="button">
+                Profil
+              </button>
+</div>
+<!-- Conteneur Three.js Canvas interactif complet -->
+<div class="w-full h-[210px] sm:h-[420px] lg:h-[580px] xl:h-[620px] bg-[#070a10] cursor-grab active:cursor-grabbing relative overflow-hidden flex items-center justify-center select-none" id="canvas-container"><canvas height="620" style="display: block; width: 713px; height: 620px;" width="713"></canvas></div>
+<!-- Pied de vue 3D avec coordonnées TCP épurées -->
+<div class="px-4 py-2.5 bg-slate-900/95 border-t border-slate-800 flex flex-wrap items-center justify-between text-xs text-slate-400 font-mono gap-2">
+<div class="flex items-center gap-3">
+<span class="text-slate-500">Coordonnées TCP : <strong class="text-slate-200" id="tcp-coords">X: 0mm | Y: 329mm | Z: 147mm</strong></span>
+<span class="text-slate-500">Plan: <span class="text-emerald-400">Sagittal pur</span></span>
+</div>
+</div>
+</div>
+<!-- Rangée de Boutons de Postures Pré-programmées (Fidèle à IMAGE_2) -->
+<div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5 sm:gap-3 w-full">
+<!-- Bouton 1 : Référence (Neutre) -->
+<button class="flex items-center justify-center gap-2 px-3.5 sm:px-4 py-2.5 rounded-lg bg-[#141b29] hover:bg-[#1a2336] active:bg-[#0f1522] border border-slate-700/70 hover:border-slate-500 transition-all text-sm font-medium text-slate-200 shadow-sm group" id="preset-neutral" type="button">
+<svg class="material-symbols-outlined text-[19px] text-emerald-400 group-hover:scale-110 transition-transform" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10"/></svg>
+<span class="truncate">Référence (Neutre)</span>
+</button>
+<!-- Bouton 2 : Portée Avant (Saisie) -->
+<button class="flex items-center justify-center gap-2 px-3.5 sm:px-4 py-2.5 rounded-lg bg-[#141b29] hover:bg-[#1a2336] active:bg-[#0f1522] border border-slate-700/70 hover:border-slate-500 transition-all text-sm font-medium text-slate-200 shadow-sm group" id="preset-reach" type="button">
+<svg class="material-symbols-outlined text-[19px] text-sky-400 group-hover:scale-110 transition-transform" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 13V5a1.5 1.5 0 0 1 3 0v6M11 11V3.5a1.5 1.5 0 0 1 3 0V11M14 11V5a1.5 1.5 0 0 1 3 0v8M8 13l-1.6-2.2a1.5 1.5 0 0 0-2.4 1.8L8 19a5 5 0 0 0 4 2h2a5 5 0 0 0 5-5v-3"/></svg>
+<span class="truncate">Portée Avant (Saisie)</span>
+</button>
+<!-- Bouton 3 : Prise Délicate (45°) -->
+<button class="flex items-center justify-center gap-2 px-3.5 sm:px-4 py-2.5 rounded-lg bg-[#141b29] hover:bg-[#1a2336] active:bg-[#0f1522] border border-slate-700/70 hover:border-slate-500 transition-all text-sm font-medium text-slate-200 shadow-sm group" id="preset-pinch" type="button">
+<svg class="material-symbols-outlined text-[19px] text-amber-400 group-hover:scale-110 transition-transform" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4l6 6M20 4l-6 6M10 10l2 2 2-2M12 12v8M9 16l3 4 3-4"/></svg>
+<span class="truncate">Prise Délicate (45°)</span>
+</button>
+<!-- Bouton 4 : Repos Replié -->
+<button class="flex items-center justify-center gap-2 px-3.5 sm:px-4 py-2.5 rounded-lg bg-[#141b29] hover:bg-[#1a2336] active:bg-[#0f1522] border border-slate-700/70 hover:border-slate-500 transition-all text-sm font-medium text-slate-200 shadow-sm group" id="preset-rest" type="button">
+<svg class="material-symbols-outlined text-[19px] text-purple-400 group-hover:scale-110 transition-transform" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z"/></svg>
+<span class="truncate">Repos Replié</span>
+</button>
+</div>
+</div>
+<!-- COLONNE DROITE : Contrôle des 6 Axes Épuré -->
+<div class="lg:col-span-5 xl:col-span-5 flex flex-col gap-3">
+<div class="bg-slate-900 rounded-lg border border-slate-800 p-2.5 sm:p-5 flex flex-col gap-2.5 sm:gap-3.5 shadow-lg">
+<div class="flex items-center justify-between pb-2 border-b border-slate-800">
+<span class="text-sm font-semibold text-slate-200">Pilotage des 6 Axes Biomécaniques</span>
+</div>
+<!-- Les 6 axes motorisés du bras robotique biomécanique épurés -->
+<div class="flex flex-col gap-1.5">
+<!-- AXE 1 : Base Pivotante -->
+<div class="servo-item bg-slate-950/60 p-3 rounded border border-slate-800/90 flex flex-col gap-2" data-axis="a1" data-default="90" data-max="180" data-min="0">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-2">
+<span class="w-5 h-5 rounded bg-slate-800 text-sky-400 font-mono text-xs flex items-center justify-center font-semibold">1</span>
+<span class="text-xs font-medium text-slate-200">Axe 1 - Base Pivotante</span>
+</div>
+</div>
+<div class="flex items-center gap-2">
+<button class="step-btn w-8 h-8 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 font-mono font-bold text-xs flex items-center justify-center shrink-0 border border-slate-700/70" data-step="-5" type="button">-</button>
+<input class="servo-range w-full h-1.5 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-sky-400" max="180" min="0" placeholder="90" type="range" value="90"/>
+<button class="step-btn w-8 h-8 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 font-mono font-bold text-xs flex items-center justify-center shrink-0 border border-slate-700/70" data-step="5" type="button">+</button>
+<input class="servo-number w-12 px-1 py-1 rounded bg-slate-900 border border-slate-700 text-center font-mono text-xs text-slate-200 shrink-0" max="180" min="0" type="number" value="90"/>
+</div>
+</div>
+<!-- AXE 2 : Épaule Biomécanique -->
+<div class="servo-item bg-slate-950/60 p-3 rounded border border-slate-800/90 flex flex-col gap-2" data-axis="a2" data-default="45" data-max="90" data-min="0">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-2">
+<span class="w-5 h-5 rounded bg-slate-800 text-sky-400 font-mono text-xs flex items-center justify-center font-semibold">2</span>
+<span class="text-xs font-medium text-slate-200">Axe 2 - Épaule Biomécanique</span>
+</div>
+</div>
+<div class="flex items-center gap-2">
+<button class="step-btn w-8 h-8 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 font-mono font-bold text-xs flex items-center justify-center shrink-0 border border-slate-700/70" data-step="-5" type="button">-</button>
+<input class="servo-range w-full h-1.5 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-sky-400" max="90" min="0" placeholder="45" type="range" value="45"/>
+<button class="step-btn w-8 h-8 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 font-mono font-bold text-xs flex items-center justify-center shrink-0 border border-slate-700/70" data-step="5" type="button">+</button>
+<input class="servo-number w-12 px-1 py-1 rounded bg-slate-900 border border-slate-700 text-center font-mono text-xs text-slate-200 shrink-0" max="90" min="0" type="number" value="45"/>
+</div>
+</div>
+<!-- AXE 3 : Coude Humain -->
+<div class="servo-item bg-slate-950/60 p-3 rounded border border-slate-800/90 flex flex-col gap-2" data-axis="a3" data-default="55" data-max="140" data-min="0">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-2">
+<span class="w-5 h-5 rounded bg-slate-800 text-sky-400 font-mono text-xs flex items-center justify-center font-semibold">3</span>
+<span class="text-xs font-medium text-slate-200">Axe 3 - Coude Humain</span>
+</div>
+</div>
+<div class="flex items-center gap-2">
+<button class="step-btn w-8 h-8 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 font-mono font-bold text-xs flex items-center justify-center shrink-0 border border-slate-700/70" data-step="-5" type="button">-</button>
+<input class="servo-range w-full h-1.5 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-sky-400" max="140" min="0" placeholder="55" type="range" value="55"/>
+<button class="step-btn w-8 h-8 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 font-mono font-bold text-xs flex items-center justify-center shrink-0 border border-slate-700/70" data-step="5" type="button">+</button>
+<input class="servo-number w-12 px-1 py-1 rounded bg-slate-900 border border-slate-700 text-center font-mono text-xs text-slate-200 shrink-0" max="140" min="0" type="number" value="55"/>
+</div>
+</div>
+<!-- AXE 4 : Poignet - Prono-supination -->
+<div class="servo-item bg-slate-950/60 p-3 rounded border border-slate-800/90 flex flex-col gap-2" data-axis="a4" data-default="90" data-max="180" data-min="0">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-2">
+<span class="w-5 h-5 rounded bg-slate-800 text-sky-400 font-mono text-xs flex items-center justify-center font-semibold">4</span>
+<span class="text-xs font-medium text-slate-200">Axe 4 - Poignet (Prono-supination)</span>
+</div>
+</div>
+<div class="flex items-center gap-2">
+<button class="step-btn w-8 h-8 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 font-mono font-bold text-xs flex items-center justify-center shrink-0 border border-slate-700/70" data-step="-5" type="button">-</button>
+<input class="servo-range w-full h-1.5 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-sky-400" max="180" min="0" placeholder="90" type="range" value="90"/>
+<button class="step-btn w-8 h-8 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 font-mono font-bold text-xs flex items-center justify-center shrink-0 border border-slate-700/70" data-step="5" type="button">+</button>
+<input class="servo-number w-12 px-1 py-1 rounded bg-slate-900 border border-slate-700 text-center font-mono text-xs text-slate-200 shrink-0" max="180" min="0" type="number" value="90"/>
+</div>
+</div>
+<!-- AXE 5 : Préhenseur & Mâchoires -->
+<div class="servo-item bg-slate-950/60 p-3 rounded border border-slate-800/90 flex flex-col gap-2" data-axis="a5" data-default="40" data-max="82" data-min="0">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-2">
+<span class="w-5 h-5 rounded bg-sky-950/80 text-sky-300 border border-sky-600/40 font-mono text-xs flex items-center justify-center font-semibold">5</span>
+<span class="text-xs font-medium text-slate-200">Axe 5 - Préhenseur &amp; Mâchoires</span>
+</div>
+</div>
+<div class="flex items-center gap-2">
+<button class="step-btn w-8 h-8 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 font-mono font-bold text-xs flex items-center justify-center shrink-0 border border-slate-700/70" data-step="-5" type="button">-</button>
+<input class="servo-range w-full h-1.5 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-sky-400" max="82" min="0" placeholder="17" type="range" value="40"/>
+<button class="step-btn w-8 h-8 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 font-mono font-bold text-xs flex items-center justify-center shrink-0 border border-slate-700/70" data-step="5" type="button">+</button>
+<input class="servo-number w-12 px-1 py-1 rounded bg-slate-900 border border-slate-700 text-center font-mono text-xs text-slate-200 shrink-0" max="82" min="0" type="number" value="40"/>
+</div>
+</div>
+<!-- AXE 6 : Poignet - Flexion / Inclinaison -->
+<div class="servo-item bg-slate-950/60 p-3 rounded border border-slate-800/90 flex flex-col gap-2" data-axis="a6" data-default="0" data-max="45" data-min="-45">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-2">
+<span class="w-5 h-5 rounded bg-slate-800 text-slate-300 font-mono text-xs flex items-center justify-center font-semibold">6</span>
+<span class="text-xs font-medium text-slate-200">Axe 6 - Poignet (Flexion / Tangage)</span>
+</div>
+</div>
+<div class="flex items-center gap-2">
+<button class="step-btn w-8 h-8 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 font-mono font-bold text-xs flex items-center justify-center shrink-0 border border-slate-700/70" data-step="-5" type="button">-</button>
+<input class="servo-range w-full h-1.5 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-sky-400" max="45" min="-45" placeholder="0" type="range" value="0"/>
+<button class="step-btn w-8 h-8 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 font-mono font-bold text-xs flex items-center justify-center shrink-0 border border-slate-700/70" data-step="5" type="button">+</button>
+<input class="servo-number w-12 px-1 py-1 rounded bg-slate-900 border border-slate-700 text-center font-mono text-xs text-slate-200 shrink-0" max="45" min="-45" type="number" value="0"/>
+</div>
+</div>
+</div>
+</div>
+</div>
+</div>
+</main>
+</div>
+<script>
+    (function() {
+      // 1. Initialisation directe de Three.js dans le conteneur #canvas-container
+      function initThreeJS() {
+        const container = document.getElementById('canvas-container');
+        if (!container) return;
+
+        const width = container.clientWidth || 800;
+        const height = container.clientHeight || 560;
+
+        const scene = new THREE.Scene();
+        scene.fog = new THREE.FogExp2(0x070a10, 0.025);
+
+        const camera = new THREE.PerspectiveCamera(42, width / height, 0.1, 100);
+        camera.position.set(4.8, 3.8, 6.2);
+        camera.lookAt(0, 1.4, 0);
+
+        const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true, powerPreference: "high-performance" });
+        renderer.setSize(width, height);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 1.1;
+
+        // Vider d'éventuels enfants et attacher le canvas
+        container.innerHTML = '';
+        container.appendChild(renderer.domElement);
+
+        // Éclairage studio robotique de haute précision
+        const ambientLight = new THREE.AmbientLight(0xffffff, 0.85);
+        scene.add(ambientLight);
+
+        const keyLight = new THREE.DirectionalLight(0xffffff, 1.4);
+        keyLight.position.set(6, 9, 7);
+        keyLight.castShadow = true;
+        keyLight.shadow.mapSize.width = 1024;
+        keyLight.shadow.mapSize.height = 1024;
+        scene.add(keyLight);
+
+        const blueRim = new THREE.DirectionalLight(0x00f0ff, 0.8);
+        blueRim.position.set(-6, 4, -4);
+        scene.add(blueRim);
+
+        const warmFill = new THREE.DirectionalLight(0xf59e0b, 0.45);
+        warmFill.position.set(2, -3, 4);
+        scene.add(warmFill);
+
+        // Matériaux industriels conformes CAO et biomécanique
+        const orangeMat = new THREE.MeshStandardMaterial({
+          color: 0xd97706,
+          roughness: 0.32,
+          metalness: 0.22
+        });
+
+        const aluGreyMat = new THREE.MeshStandardMaterial({
+          color: 0x94a3b8,
+          roughness: 0.35,
+          metalness: 0.65
+        });
+
+        const darkCarbonMat = new THREE.MeshStandardMaterial({
+          color: 0x1e293b,
+          roughness: 0.55,
+          metalness: 0.28
+        });
+
+        const chromeMat = new THREE.MeshStandardMaterial({
+          color: 0xe2e8f0,
+          roughness: 0.18,
+          metalness: 0.92
+        });
+
+        const rubberGripMat = new THREE.MeshStandardMaterial({
+          color: 0x0f172a,
+          roughness: 0.85,
+          metalness: 0.08
+        });
+
+        const cyanGlowMat = new THREE.MeshBasicMaterial({
+          color: 0x00f0ff
+        });
+
+        // Grille au sol industrielle
+        const grid = new THREE.GridHelper(9, 18, 0x00f0ff, 0x1e293b);
+        grid.position.y = 0;
+        scene.add(grid);
+
+        // Racine du Bras Robotique
+        const robotRoot = new THREE.Group();
+        robotRoot.position.set(0, 0, 0);
+        scene.add(robotRoot);
+
+        // 1. SOCLE & PLATINE FIXE
+        const baseFlange = new THREE.Mesh(new THREE.CylinderGeometry(1.65, 1.7, 0.06, 48), orangeMat);
+        baseFlange.position.y = 0.03;
+        baseFlange.receiveShadow = true;
+        robotRoot.add(baseFlange);
+
+        const baseBody = new THREE.Mesh(new THREE.CylinderGeometry(1.22, 1.4, 0.46, 48), orangeMat);
+        baseBody.position.y = 0.29;
+        baseBody.castShadow = true;
+        robotRoot.add(baseBody);
+
+        const baseRing = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 0.95, 0.08, 36), darkCarbonMat);
+        baseRing.position.y = 0.54;
+        robotRoot.add(baseRing);
+
+        // 2. AXE 1 - ROTATION BASE (AZIMUT TRONC / ÉPAULE ROTATION Y)
+        const baseRotGroup = new THREE.Group();
+        baseRotGroup.position.set(0, 0.56, 0);
+        robotRoot.add(baseRotGroup);
+
+        const shoulderTurret = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.52, 0.48), aluGreyMat);
+        shoulderTurret.position.y = 0.26;
+        shoulderTurret.castShadow = true;
+        baseRotGroup.add(shoulderTurret);
+
+        // 3. AXE 2 - ÉPAULE BIOMÉCANIQUE (FLEXION SAGITTALE AVANT / ARRIÈRE)
+        const shoulderPitchGroup = new THREE.Group();
+        shoulderPitchGroup.position.set(0, 0.48, 0);
+        baseRotGroup.add(shoulderPitchGroup);
+
+        const shoulderSphere = new THREE.Mesh(new THREE.SphereGeometry(0.38, 28, 28), chromeMat);
+        shoulderPitchGroup.add(shoulderSphere);
+
+        const shoulderCapR = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.12, 24), orangeMat);
+        shoulderCapR.rotation.z = Math.PI / 2;
+        shoulderCapR.position.x = 0.26;
+        shoulderPitchGroup.add(shoulderCapR);
+
+        const shoulderCapL = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.12, 24), orangeMat);
+        shoulderCapL.rotation.z = Math.PI / 2;
+        shoulderCapL.position.x = -0.26;
+        shoulderPitchGroup.add(shoulderCapL);
+
+        // BRAS SUPÉRIEUR (HUMÉRUS)
+        const upperArmLen = 1.65;
+        const upperArm = new THREE.Mesh(new THREE.BoxGeometry(0.34, upperArmLen, 0.38), orangeMat);
+        upperArm.position.y = upperArmLen / 2;
+        upperArm.castShadow = true;
+        shoulderPitchGroup.add(upperArm);
+
+        const humerusDetail = new THREE.Mesh(new THREE.BoxGeometry(0.24, upperArmLen * 0.7, 0.42), darkCarbonMat);
+        humerusDetail.position.y = upperArmLen / 2;
+        shoulderPitchGroup.add(humerusDetail);
+
+        // 4. AXE 3 - COUDE HUMAIN (FLEXION / EXTENSION SAGITTALE AVANT-ARRIÈRE)
+        const elbowGroup = new THREE.Group();
+        elbowGroup.position.set(0, upperArmLen, 0);
+        shoulderPitchGroup.add(elbowGroup);
+
+        const elbowJoint = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.42, 28), aluGreyMat);
+        elbowJoint.rotation.z = Math.PI / 2;
+        elbowGroup.add(elbowJoint);
+
+        const elbowPin = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.46, 24), chromeMat);
+        elbowPin.rotation.z = Math.PI / 2;
+        elbowGroup.add(elbowPin);
+
+        // AVANT-BRAS (RADIUS & ULNA - STRUCTURE GRIS USINÉ CAO)
+        const forearmLen = 1.45;
+        const forearm = new THREE.Mesh(new THREE.BoxGeometry(0.32, forearmLen, 0.34), aluGreyMat);
+        forearm.position.y = forearmLen / 2;
+        forearm.castShadow = true;
+        elbowGroup.add(forearm);
+
+        const forearmInlay = new THREE.Mesh(new THREE.BoxGeometry(0.34, forearmLen * 0.6, 0.22), darkCarbonMat);
+        forearmInlay.position.y = forearmLen / 2;
+        elbowGroup.add(forearmInlay);
+
+        // 5. AXE 4 - POIGNET : PRONO-SUPINATION & ROTATION AXIALE
+        const wristRollGroup = new THREE.Group();
+        wristRollGroup.position.set(0, forearmLen, 0);
+        elbowGroup.add(wristRollGroup);
+
+        const wristBaseCollar = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.18, 28), orangeMat);
+        wristBaseCollar.position.y = 0.09;
+        wristRollGroup.add(wristBaseCollar);
+
+        // AXE 6 : FLEXION DU POIGNET (TANGAGE DE LA MAIN / INCLINAISON VERTICALE)
+        const wristPitchGroup = new THREE.Group();
+        wristPitchGroup.position.set(0, 0.2, 0);
+        wristRollGroup.add(wristPitchGroup);
+
+        const wristBall = new THREE.Mesh(new THREE.SphereGeometry(0.24, 24, 24), chromeMat);
+        wristPitchGroup.add(wristBall);
+
+        // 6. EFFECTEUR TERMINAL : MAIN & PINCE BIOMÉCANIQUE À DOUBLE ENGRENAGES
+        const handPlatform = new THREE.Group();
+        handPlatform.position.set(0, 0.16, 0);
+        wristPitchGroup.add(handPlatform);
+
+        const palmBase = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.26, 0.42), orangeMat);
+        palmBase.position.y = 0.13;
+        handPlatform.add(palmBase);
+
+        const statusLed = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.02, 12), cyanGlowMat);
+        statusLed.rotation.x = Math.PI / 2;
+        statusLed.position.set(0, 0.14, 0.22);
+        handPlatform.add(statusLed);
+
+        // ENGRENAGES 1:1 SYNCHRONES
+        const gearLeft = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.05, 18), darkCarbonMat);
+        gearLeft.position.set(-0.16, 0.28, 0.03);
+        handPlatform.add(gearLeft);
+
+        const gearRight = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.05, 18), darkCarbonMat);
+        gearRight.position.set(0.16, 0.28, 0.03);
+        handPlatform.add(gearRight);
+
+        // MORS GAUCHE (DOIGTS / PATIN GAUCHE)
+        const jawLeft = new THREE.Group();
+        jawLeft.position.set(-0.25, 0.32, 0);
+        handPlatform.add(jawLeft);
+
+        const jawMeshLeft = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.68, 0.14), orangeMat);
+        jawMeshLeft.position.y = 0.34;
+        jawMeshLeft.castShadow = true;
+        jawLeft.add(jawMeshLeft);
+
+        const padLeft = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.52, 0.12), rubberGripMat);
+        padLeft.position.set(0.04, 0.38, 0);
+        jawLeft.add(padLeft);
+
+        // MORS DROIT (POUCE / PATIN DROIT SYMÉTRIQUE)
+        const jawRight = new THREE.Group();
+        jawRight.position.set(0.25, 0.32, 0);
+        handPlatform.add(jawRight);
+
+        const jawMeshRight = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.68, 0.14), orangeMat);
+        jawMeshRight.position.y = 0.34;
+        jawMeshRight.castShadow = true;
+        jawRight.add(jawMeshRight);
+
+        const padRight = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.52, 0.12), rubberGripMat);
+        padRight.position.set(-0.04, 0.38, 0);
+        jawRight.add(padRight);
+
+        // ORBITE CAMÉRA 3D
+        let isDragging = false;
+        let prevX = 0;
+        let prevY = 0;
+        let spherical = { radius: 7.2, theta: 0.45, phi: 1.25 };
+
+        function updateCameraPos() {
+          spherical.phi = Math.max(0.1, Math.min(Math.PI / 2 - 0.05, spherical.phi));
+          camera.position.x = spherical.radius * Math.sin(spherical.phi) * Math.sin(spherical.theta);
+          camera.position.y = spherical.radius * Math.cos(spherical.phi) + 1.2;
+          camera.position.z = spherical.radius * Math.sin(spherical.phi) * Math.cos(spherical.theta);
+          camera.lookAt(0, 1.6, 0);
+        }
+        updateCameraPos();
+
+        renderer.domElement.addEventListener('pointerdown', (e) => {
+          isDragging = true;
+          prevX = e.clientX;
+          prevY = e.clientY;
+        });
+
+        window.addEventListener('pointermove', (e) => {
+          if (!isDragging) return;
+          const deltaX = e.clientX - prevX;
+          const deltaY = e.clientY - prevY;
+          prevX = e.clientX;
+          prevY = e.clientY;
+          spherical.theta -= deltaX * 0.008;
+          spherical.phi -= deltaY * 0.008;
+          updateCameraPos();
+        });
+
+        window.addEventListener('pointerup', () => { isDragging = false; });
+
+        renderer.domElement.addEventListener('wheel', (e) => {
+          e.preventDefault();
+          spherical.radius = Math.max(2.8, Math.min(12.0, spherical.radius + e.deltaY * 0.008));
+          updateCameraPos();
+        }, { passive: false });
+
+        // API GLOBALE DE CONTRÔLE ROBOTIQUE (CONFORME CINÉMATIQUE HUMAINE)
+        window.HUMAN_ARM_API = {
+          setAngles: function(s1, s2, s3, s4, s5, s6 = 0) {
+            // Axe 1 : Rotation base Y
+            baseRotGroup.rotation.y = THREE.MathUtils.degToRad((s1 ?? 90) - 90);
+
+            // Axe 2 : Épaule flexion avant/arrière (plan sagittal X)
+            shoulderPitchGroup.rotation.x = THREE.MathUtils.degToRad(s2 || 0);
+
+            // Axe 3 : Coude flexion avant/arrière (même plan sagittal X que l'épaule humaine)
+            elbowGroup.rotation.x = THREE.MathUtils.degToRad(s3 || 0);
+
+            // Axe 4 : Prono-supination axiale du poignet (rotation Y)
+            wristRollGroup.rotation.y = THREE.MathUtils.degToRad((s4 ?? 90) - 90);
+
+            // Flexion du poignet (inclinaison vers le haut/bas)
+            wristPitchGroup.rotation.x = THREE.MathUtils.degToRad(s6 || 0);
+
+            // Pince : Engrenages et mors couplés en miroir strict avec butée 82°
+            const safeS5 = Math.min(Math.max(s5 || 0, 0), 82);
+            const jawAngle = THREE.MathUtils.degToRad((safeS5 / 82) * 26);
+            jawLeft.rotation.z = -jawAngle;
+            jawRight.rotation.z = jawAngle;
+            gearLeft.rotation.y = jawAngle * 1.8;
+            gearRight.rotation.y = -jawAngle * 1.8;
+          },
+
+          setView: function(viewMode) {
+            if (viewMode === 'face') {
+              spherical = { radius: 7.2, theta: 0, phi: 1.35 };
+            } else if (viewMode === 'top' || viewMode === 'haut') {
+              spherical = { radius: 7.2, theta: 0, phi: 0.12 };
+            } else if (viewMode === 'side' || viewMode === 'profil') {
+              spherical = { radius: 7.2, theta: Math.PI / 2, phi: 1.3 };
+            } else {
+              spherical = { radius: 7.2, theta: 0.45, phi: 1.25 };
+            }
+            updateCameraPos();
+          }
+        };
+
+        // Posture initiale : Portée Avant
+        window.HUMAN_ARM_API.setAngles(90, 45, 55, 90, 40, 0);
+
+        function handleResize() {
+          const w = container.clientWidth || 800;
+          const h = container.clientHeight || 560;
+          camera.aspect = w / h;
+          camera.updateProjectionMatrix();
+          renderer.setSize(w, h);
+        }
+
+        window.addEventListener('resize', handleResize);
+
+        function animate() {
+          requestAnimationFrame(animate);
+          renderer.render(scene, camera);
+        }
+        animate();
+      }
+
+      // Lancement immédiat ou au DOMContentLoaded
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', initThreeJS);
+      } else {
+        initThreeJS();
+      }
+
+      // 2. Gestion de l'Interface Utilisateur et synchronisation des 6 axes du bras
+      const armState = {
+        a1: 90,
+        a2: 45,
+        a3: 55,
+        a4: 90,
+        a5: 40,
+        a6: 0
+      };
+
+      let isPaused = false;
+      const tcpCoords = document.getElementById('tcp-coords');
+
+      function updateArmTelemetry() {
+        // Calcul cinématique direct approximé du TCP (en mm)
+        const rad2 = (armState.a2 * Math.PI) / 180;
+        const rad3 = ((armState.a2 + armState.a3) * Math.PI) / 180;
+        const rad1 = ((armState.a1 - 90) * Math.PI) / 180;
+
+        const reachDist = 165 * Math.sin(rad2) + 145 * Math.sin(rad3) + 70;
+        const xPos = Math.round(reachDist * Math.sin(rad1));
+        const yPos = Math.round(reachDist * Math.cos(rad1));
+        const zPos = Math.round(56 + 165 * Math.cos(rad2) + 145 * Math.cos(rad3));
+
+        if (tcpCoords) {
+          tcpCoords.textContent = `X: ${xPos}mm | Y: ${yPos}mm | Z: ${zPos}mm`;
+        }
+      }
+
+      function updateUIControls() {
+        ['a1', 'a2', 'a3', 'a4', 'a5', 'a6'].forEach(axis => {
+          const item = document.querySelector(`.servo-item[data-axis="${axis}"]`);
+          if (!item) return;
+          const val = armState[axis];
+          const range = item.querySelector('.servo-range');
+          const num = item.querySelector('.servo-number');
+          const label = item.querySelector('.angle-display');
+          if (range) range.value = val;
+          if (num) num.value = val;
+          if (label) label.textContent = `${Math.round(val)}°`;
+        });
+
+        if (window.HUMAN_ARM_API) {
+          window.HUMAN_ARM_API.setAngles(
+            armState.a1,
+            armState.a2,
+            armState.a3,
+            armState.a4,
+            armState.a5,
+            armState.a6
+          );
+        }
+
+        updateArmTelemetry();
+      }
+
+      function setAxisValue(axis, val) {
+        if (isPaused) return;
+        const item = document.querySelector(`.servo-item[data-axis="${axis}"]`);
+        if (!item) return;
+        const min = parseFloat(item.getAttribute('data-min')) || 0;
+        const max = parseFloat(item.getAttribute('data-max')) || 180;
+        const clamped = Math.min(Math.max(parseFloat(val) || 0, min), max);
+        armState[axis] = clamped;
+        updateUIControls();
+      }
+
+      // Écouteurs d'événements sur les sliders et entrées numériques
+      document.querySelectorAll('.servo-item').forEach(item => {
+        const axis = item.getAttribute('data-axis');
+        const range = item.querySelector('.servo-range');
+        const num = item.querySelector('.servo-number');
+        const stepBtns = item.querySelectorAll('.step-btn');
+
+        if (range) {
+          range.addEventListener('input', (e) => setAxisValue(axis, e.target.value));
+          range.addEventListener('change', (e) => setAxisValue(axis, e.target.value));
+        }
+        if (num) {
+          num.addEventListener('input', (e) => setAxisValue(axis, e.target.value));
+          num.addEventListener('change', (e) => setAxisValue(axis, e.target.value));
+        }
+        stepBtns.forEach(btn => {
+          btn.addEventListener('click', () => {
+            const step = parseInt(btn.getAttribute('data-step'), 10);
+            const current = armState[axis] || 0;
+            setAxisValue(axis, current + step);
+          });
+        });
+      });
+
+      // Raccourci position neutre d'en-tête
+      const topHome = document.getElementById('top-btn-home');
+      if (topHome) {
+        topHome.addEventListener('click', () => {
+          if (isPaused) return;
+          Object.assign(armState, { a1: 90, a2: 0, a3: 0, a4: 90, a5: 0, a6: 0 });
+          updateUIControls();
+        });
+      }
+
+      // Boutons de Postures Pré-programmées (Fidèles à IMAGE_2)
+      const presetNeutral = document.getElementById('preset-neutral');
+      if (presetNeutral) {
+        presetNeutral.addEventListener('click', () => {
+          if (isPaused) return;
+          Object.assign(armState, { a1: 90, a2: 0, a3: 0, a4: 90, a5: 0, a6: 0 });
+          updateUIControls();
+        });
+      }
+
+      const presetReach = document.getElementById('preset-reach');
+      if (presetReach) {
+        presetReach.addEventListener('click', () => {
+          if (isPaused) return;
+          Object.assign(armState, { a1: 90, a2: 45, a3: 75, a4: 90, a5: 45, a6: 0 });
+          updateUIControls();
+        });
+      }
+
+      const presetPinch = document.getElementById('preset-pinch');
+      if (presetPinch) {
+        presetPinch.addEventListener('click', () => {
+          if (isPaused) return;
+          Object.assign(armState, { a1: 90, a2: 35, a3: 60, a4: 90, a5: 35, a6: 0 });
+          updateUIControls();
+        });
+      }
+
+      const presetRest = document.getElementById('preset-rest');
+      if (presetRest) {
+        presetRest.addEventListener('click', () => {
+          if (isPaused) return;
+          Object.assign(armState, { a1: 90, a2: 15, a3: 110, a4: 90, a5: 10, a6: 0 });
+          updateUIControls();
+        });
+      }
+
+      // Points de vue caméra Three.js
+      const camReset = document.getElementById('cam-reset');
+      if (camReset) {
+        camReset.addEventListener('click', () => {
+          if (window.HUMAN_ARM_API) window.HUMAN_ARM_API.setView('default');
+        });
+      }
+      const camFront = document.getElementById('cam-front');
+      if (camFront) {
+        camFront.addEventListener('click', () => {
+          if (window.HUMAN_ARM_API) window.HUMAN_ARM_API.setView('face');
+        });
+      }
+      const camTop = document.getElementById('cam-top');
+      if (camTop) {
+        camTop.addEventListener('click', () => {
+          if (window.HUMAN_ARM_API) window.HUMAN_ARM_API.setView('top');
+        });
+      }
+      const camSide = document.getElementById('cam-side');
+      if (camSide) {
+        camSide.addEventListener('click', () => {
+          if (window.HUMAN_ARM_API) window.HUMAN_ARM_API.setView('side');
+        });
+      }
+
+      // Arrêt d'urgence
+      function toggleEmergency() {
+        isPaused = !isPaused;
+        const connLed = document.getElementById('conn-led');
+        const connLabel = document.getElementById('conn-label');
+
+        if (isPaused) {
+          if (connLed) connLed.className = "w-2 h-2 rounded-full bg-rose-500 animate-pulse";
+          if (connLabel) connLabel.textContent = "Arrêt actif";
+        } else {
+          if (connLed) connLed.className = "w-2 h-2 rounded-full bg-emerald-500";
+          if (connLabel) connLabel.textContent = "Connecté";
+        }
+      }
+
+      const topEmergency = document.getElementById('top-btn-emergency');
+      if (topEmergency) topEmergency.addEventListener('click', toggleEmergency);
+
+      // --- Ajout RoboTwin ESP32 : accès contrôlé à l'état interne pour le lien temps réel ---
+      window.RoboTwinUI = {
+        getState: function () { return Object.assign({}, armState); },
+        setState: function (v) { Object.assign(armState, v); updateUIControls(); },
+        setPaused: function (p) { isPaused = !!p; },
+        isPaused: function () { return isPaused; }
+      };
+      // Mise à jour initiale synchronisée
+      updateUIControls();
+    })();
+  </script>
+<script>
+/* RoboTwin — liaison temps réel page <-> ESP32 (WebSocket). Ajoutée APRÈS le script de design, qu'elle ne réécrit pas.
+   Principe : l'interface continue de piloter les curseurs ; ce module (1) envoie les consignes à l'ESP32,
+   (2) pilote le jumeau 3D avec la position renvoyée par l'ESP32 (position COMMANDÉE, pas mesurée : pas de capteur),
+   (3) reflète le mode de sécurité réel du firmware (désarmé / armé / arrêt logiciel / arrêt d'urgence / hors ligne). */
+(function () {
+  'use strict';
+  var UI = window.RoboTwinUI;
+  if (!UI) { console.error('RoboTwinUI absent : lien ESP32 inactif'); return; }
+  var AX = ['a1', 'a2', 'a3', 'a4', 'a5', 'a6'];
+  var MODE = { DISARMED: 0, ARMED: 1, SOFT_STOP: 2, ESTOP: 3 };
+  var host = location.hostname || '192.168.4.1';
+  var url = 'ws://' + host + ':81/';
+
+  var ws = null, connected = false, retry = 500, mode = MODE.DISARMED, flags = 0;
+  var seq = 0, lastSent = 0, sendTimer = null, pending = null;
+  var tel = null;                 // dernière télémétrie {pos[], tgt[]}
+  var disp = null;                // position affichée (lissée) du jumeau 3D
+  var rtt = null, prevMode = -1, adopted = false;
+  var origSet = null, suppress = false;
+
+  /* ---------- éléments d'interface (créés ici, sans toucher au design) ---------- */
+  var led = document.getElementById('conn-led'), label = document.getElementById('conn-label');
+  var rttEl = document.createElement('span');
+  rttEl.className = 'text-slate-500 font-mono text-[11px]'; rttEl.id = 'link-rtt';
+  if (label && label.parentNode) label.parentNode.insertBefore(rttEl, label.nextSibling);
+  var toast = document.createElement('div');
+  toast.style.cssText = 'position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:80;max-width:92vw;padding:8px 14px;border-radius:8px;background:#7f1d1d;color:#fff;font:12px/1.3 ui-monospace,monospace;display:none;box-shadow:0 4px 14px rgba(0,0,0,.5)';
+  document.body.appendChild(toast);
+  var toastT = null;
+  function say(msg) { toast.textContent = msg; toast.style.display = 'block'; clearTimeout(toastT); toastT = setTimeout(function () { toast.style.display = 'none'; }, 4000); }
+
+  var btnEm = document.getElementById('top-btn-emergency');
+  var btnTxt = btnEm ? btnEm.querySelectorAll('span:not(.material-symbols-outlined)') : [];
+  function setBtn(t) { for (var i = 0; i < btnTxt.length; i++) btnTxt[i].textContent = t; }
+
+  function setStatus(color, text) {
+    if (led) led.className = 'w-2 h-2 rounded-full ' + color;
+    if (label) label.textContent = text;
+  }
+  function render() {
+    if (!connected) {
+      setStatus('bg-amber-400 animate-pulse', 'Hors ligne — simulation seule');
+      rttEl.textContent = ''; setBtn('ARRÊT'); UI.setPaused(false); return;
+    }
+    if (mode === MODE.ARMED) {
+      setStatus((flags & 2) ? 'bg-amber-400 animate-pulse' : 'bg-emerald-500', (flags & 2) ? 'Lien perdu — bras figé' : 'Connecté — servos armés');
+      setBtn('ARRÊT'); UI.setPaused(false);
+    } else if (mode === MODE.SOFT_STOP) {
+      setStatus('bg-rose-500 animate-pulse', 'Arrêt logiciel actif'); setBtn('REPRISE'); UI.setPaused(true);
+    } else if (mode === MODE.ESTOP) {
+      setStatus('bg-rose-500 animate-pulse', (flags & 4) ? 'ARRÊT D’URGENCE — bouton enfoncé' : 'ARRÊT D’URGENCE — relâché, ré-armer'); setBtn('ARMER'); UI.setPaused(true);
+    } else {
+      setStatus('bg-sky-400', (flags & 8) ? 'Connecté — servos désarmés' : 'Connecté — PCA9685 non détecté'); setBtn('ARMER'); UI.setPaused(true);
+    }
+    rttEl.textContent = rtt == null ? '' : rtt + ' ms';
+  }
+
+  /* ---------- envoi ---------- */
+  function raw(s) { if (ws && ws.readyState === 1) { ws.send(s); return true; } return false; }
+  function flush() {
+    sendTimer = null; if (!pending) return;
+    var v = pending; pending = null; lastSent = performance.now();
+    raw('S ' + (++seq) + ' ' + v.map(function (x) { return (+x).toFixed(2); }).join(' '));
+  }
+  function queueSet(v) {            // « le dernier gagne », 50 Hz maximum, la dernière valeur part toujours
+    pending = v;
+    var wait = 20 - (performance.now() - lastSent);
+    if (wait <= 0) flush(); else if (!sendTimer) sendTimer = setTimeout(flush, wait);
+  }
+
+  /* ---------- jumeau 3D : enveloppe de setAngles ---------- */
+  function install() {
+    var api = window.HUMAN_ARM_API;
+    if (!api || api.__rt) return false;
+    origSet = api.setAngles.bind(api);
+    api.setAngles = function (a1, a2, a3, a4, a5, a6) {
+      if (suppress) return origSet(a1, a2, a3, a4, a5, a6);
+      if (!connected) return origSet(a1, a2, a3, a4, a5, a6);          // hors ligne : simulation locale
+      if (mode === MODE.ARMED) queueSet([a1, a2, a3, a4, a5, a6 === undefined ? 0 : a6]);
+      // connecté : la 3D suit la télémétrie (boucle ci-dessous), pas la consigne
+    };
+    api.__rt = true; return true;
+  }
+  var tPrev = 0;
+  function frame(t) {
+    requestAnimationFrame(frame);
+    if (!connected || !tel || !origSet) { tPrev = t; return; }
+    var dt = Math.min(0.1, (t - tPrev) / 1000); tPrev = t;
+    if (!disp) disp = tel.pos.slice();
+    var k = Math.min(1, dt * 18);                                       // lissage 25 Hz -> 60 Hz
+    for (var i = 0; i < 6; i++) disp[i] += (tel.pos[i] - disp[i]) * k;
+    origSet(disp[0], disp[1], disp[2], disp[3], disp[4], disp[5]);
+  }
+
+  function adopt(vals) {              // aligne curseurs et page sur l'état de l'ESP32 sans rien renvoyer
+    var o = {}; for (var i = 0; i < 6; i++) o[AX[i]] = vals[i];
+    suppress = true; try { UI.setState(o); } finally { suppress = false; }
+  }
+
+  /* ---------- réception ---------- */
+  function onMsg(e) {
+    var s = String(e.data), p = s.split(' ');
+    switch (p[0]) {
+      case 'H': {                                                        // H fw min1 max1 ... : vérifie la cohérence des limites
+        var bad = [];
+        for (var i = 0; i < 6; i++) {
+          var it = document.querySelector('.servo-item[data-axis="' + AX[i] + '"]');
+          var mn = parseFloat(p[2 + 2 * i]), mx = parseFloat(p[3 + 2 * i]);
+          if (it && (parseFloat(it.getAttribute('data-min')) !== mn || parseFloat(it.getAttribute('data-max')) !== mx)) bad.push(i + 1);
+        }
+        if (bad.length) say('Limites page ≠ firmware (axes ' + bad.join(', ') + ') — corrigez Config.h ou la page');
+        break;
+      }
+      case 'F': {
+        mode = +p[1]; flags = +p[2];
+        var pos = [], tgt = [];
+        for (var j = 0; j < 6; j++) { pos.push(+p[4 + j]); tgt.push(+p[10 + j]); }
+        tel = { pos: pos, tgt: tgt };
+        if (!adopted || mode !== MODE.ARMED || prevMode !== MODE.ARMED) { adopt(tgt); adopted = true; }
+        if (mode !== prevMode) { prevMode = mode; }
+        render(); break;
+      }
+      case 'PONG': rtt = Math.max(0, Math.round(performance.now()) - (+p[1])); rttEl.textContent = rtt + ' ms'; break;
+      case 'E': say('ESP32 : ' + p[1] + (p[2] !== '-1' ? ' (axe ' + (+p[2] + 1) + ')' : '') + ' — ' + p.slice(3).join(' ')); break;
+    }
+  }
+
+  /* ---------- connexion avec reprise automatique ---------- */
+  function open() {
+    try { ws = new WebSocket(url); } catch (e) { setTimeout(open, retry); return; }
+    ws.onopen = function () { connected = true; retry = 500; adopted = false; prevMode = -1; disp = null; render(); };
+    ws.onmessage = onMsg;
+    ws.onclose = function () { connected = false; tel = null; render(); setTimeout(open, retry); retry = Math.min(2000, retry * 2); };
+    ws.onerror = function () { try { ws.close(); } catch (e) {} };
+  }
+  setInterval(function () { raw('PING ' + Math.round(performance.now())); }, 500);   // maintient le lien vivant côté ESP32 + mesure la latence
+
+  /* ---------- bouton ARRÊT / ARMER / REPRISE ---------- */
+  if (btnEm) btnEm.addEventListener('click', function (ev) {
+    if (!connected) return;                       // hors ligne : comportement d'origine de la page
+    ev.stopImmediatePropagation();
+    if (mode === MODE.ARMED) raw('STOP');
+    else if (mode === MODE.SOFT_STOP) raw('RESUME');
+    else if (mode === MODE.DISARMED) {
+      var t = tel ? tel.pos.map(function (x) { return Math.round(x); }).join(' / ') : '?';
+      if (window.confirm('Armer les servos ?\nLe bras va rejoindre : ' + t + ' (axes 1→6).\nLa position réelle actuelle n’est pas mesurée : dégagez la zone.')) raw('ARM');
+    } else say('Arrêt d’urgence : relâchez le bouton physique, puis ARMER.');
+  }, true);
+
+  window.RoboTwinLink = { send: raw, state: function () { return { connected: connected, mode: mode, flags: flags, rtt: rtt, tel: tel }; } };
+  function start() { if (!install()) { setTimeout(start, 50); return; } render(); requestAnimationFrame(frame); open(); }
+  start();
+})();
+
+</script>
+</body></html>
